@@ -3,13 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar: pre-token protocols ranked by implied value</title>
-<link rel="stylesheet" href="app.css">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1416" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edf2f0" media="(prefers-color-scheme: light)">
+<title>Token Launch Radar</title>
+<link rel="stylesheet" href="radar.css">
 </head>
 <body>
-<a class="skip" href="#board">Skip to the board</a>
-<main id="board" tabindex="-1" aria-busy="true"></main>
+<a class="skip" href="#main">Skip to the board</a>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="11"/><circle cx="20" cy="20" r="4"/><path d="M20 20 L34 9"/></svg>
+    <div>
+      <h1>Token Launch Radar</h1>
+      <p class="sub">Protocols that record no token, ranked by what their own figures imply a token would be worth.</p>
+    </div>
+  </div>
+  <dl class="metrics" id="metrics"></dl>
+  <button type="button" class="ghost" id="theme" aria-label="Switch colour theme">Light</button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" id="tab-board" aria-controls="view-board" aria-selected="true">Board</button>
+  <button role="tab" id="tab-trading" aria-controls="view-trading" aria-selected="false" tabindex="-1">Already trading</button>
+  <button role="tab" id="tab-method" aria-controls="view-method" aria-selected="false" tabindex="-1">Method</button>
+</nav>
+
+<main id="main" tabindex="-1">
+  <section id="view-board" role="tabpanel" aria-labelledby="tab-board">
+    <form class="filters" id="filters" role="search" autocomplete="off">
+      <label class="f-search"><span>Search</span><input type="search" id="q" name="q" placeholder="Name, slug or category…" spellcheck="false"></label>
+      <label><span>Category</span><select id="cat" name="cat"></select></label>
+      <label><span>Chain</span><select id="chain" name="chain"></select></label>
+      <label><span>Archetype</span><select id="arch" name="arch"></select></label>
+      <label><span>Minimum TVL</span><select id="tvl" name="tvl">
+        <option value="0">Any</option><option value="10000000">$10M</option><option value="50000000">$50M (floor)</option>
+        <option value="100000000">$100M</option><option value="500000000">$500M</option><option value="1000000000">$1B</option>
+      </select></label>
+      <fieldset class="toggles"><legend>Show only</legend>
+        <label class="chk"><input type="checkbox" id="wl" name="wl"> Watchlist</label>
+        <label class="chk"><input type="checkbox" id="hc" name="hc"> High conviction</label>
+        <label class="chk"><input type="checkbox" id="fl" name="fl"> Flagged</label>
+      </fieldset>
+      <button type="reset" class="ghost" id="reset">Clear</button>
+    </form>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div class="tablewrap">
+      <table class="board" id="board">
+        <caption class="vh">Pre-token protocols ranked by implied value. Select a row for its detail view.</caption>
+        <thead><tr>
+          <th scope="col" class="num" data-k="rank"><button type="button">Rank</button></th>
+          <th scope="col" data-k="name"><button type="button">Protocol</button></th>
+          <th scope="col" data-k="chains"><button type="button">Chains</button></th>
+          <th scope="col" class="num" data-k="tvl"><button type="button">TVL</button></th>
+          <th scope="col" class="num" data-k="g7d"><button type="button">7d</button></th>
+          <th scope="col" class="num" data-k="age"><button type="button">Tracked</button></th>
+          <th scope="col" class="num" data-k="value"><button type="button">Implied value</button></th>
+          <th scope="col" data-k="arch"><button type="button">Archetype</button></th>
+          <th scope="col">Signals</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No protocol matches these filters. <button type="button" class="link" id="empty-reset">Clear the filters</button></p>
+    </div>
+  </section>
+
+  <section id="view-trading" role="tabpanel" aria-labelledby="tab-trading" hidden>
+    <div class="trading">
+      <figure class="chart">
+        <svg id="scatter" role="img" aria-labelledby="scatter-title"><title id="scatter-title">Market cap to TVL multiple against TVL, log axes</title></svg>
+        <figcaption id="scatter-cap"></figcaption>
+      </figure>
+      <div class="trading-notes" id="trading-notes"></div>
+    </div>
+  </section>
+
+  <section id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden>
+    <article class="method" id="method"></article>
+  </section>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-labelledby="d-title" role="dialog" aria-modal="true" hidden></aside>
+
+<footer class="foot" id="foot"></footer>
 <script src="../data.js"></script>
-<script src="app.js"></script>
+<script src="radar.js"></script>
 </body>
 </html>

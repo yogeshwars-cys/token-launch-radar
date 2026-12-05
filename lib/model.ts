@@ -200,9 +200,11 @@ export const hamming = (a: number, b: number): number => {
   return n;
 };
 
-/** The code in plain words: a size or age word, then the motion. */
-export function archetype(code: number): string {
-  const size = level(code, 'tvl'), age = level(code, 'age'), move = level(code, 'g7d');
+/** The code in plain words: a size or age word, then the motion. A move only counts when its sign agrees with the week. */
+export function archetype(code: number, g: number | null): string {
+  const size = level(code, 'tvl'), age = level(code, 'age');
+  const raw = level(code, 'g7d');
+  const move = raw > 0 && (g ?? 0) > 0 ? 1 : raw < 0 && (g ?? 0) < 0 ? -1 : 0;
   const first = size > 0 ? 'large' : size < 0 ? 'small' : age > 0 ? 'old' : age < 0 ? 'new' : 'mid-size';
   const motion = move > 0 ? 'surging' : move < 0 ? 'shrinking' : 'steady';
   return `${first} and ${motion}`;
@@ -310,7 +312,8 @@ const ACTION_SHAPE: Record<Action, { entryTx: number; weeklyTx: number; exitTx: 
 };
 
 export type Regime = 'surging' | 'shrinking' | 'steady';
-export const regimeOf = (z: Vec): Regime => ((z.g7d ?? 0) > 1 ? 'surging' : (z.g7d ?? 0) < -1 ? 'shrinking' : 'steady');
+export const regimeOf = (z: Vec, g: number | null): Regime =>
+  (z.g7d ?? 0) > 1 && (g ?? 0) > 0 ? 'surging' : (z.g7d ?? 0) < -1 && (g ?? 0) < 0 ? 'shrinking' : 'steady';
 
 /** The longer it has run with no token, the shorter the hold. Unknown age plans the middle hold. */
 export const holdWeeks = (days: number | null): number => (days === null ? 8 : days < 183 ? 12 : days < 548 ? 8 : 6);
@@ -332,7 +335,7 @@ export interface FarmStep { text: string; cost_usd: number; minutes: number; tag
 export interface FarmPlan { steps: FarmStep[]; cost_usd: number; hours: number; weeks: number; wait_weeks: number; chain: ChainCost; position_usd: number; action: Action; regime: Regime }
 
 export function farmPlan(p: Protocol, days: number | null, z: Vec, flags: { outlier: boolean; link: Link | null }): FarmPlan {
-  const regime = regimeOf(z);
+  const regime = regimeOf(z, p.change_7d);
   const action = actionOf(p.category);
   const shape = ACTION_SHAPE[action];
   const chain = cheapestChain(p.chains);
@@ -396,7 +399,7 @@ export function farmPlan(p: Protocol, days: number | null, z: Vec, flags: { outl
     vault: 'Withdraw from the vault',
     liquidity: 'Remove liquidity and swap back',
     lending: 'Repay the borrow in full, then withdraw the supply',
-    rwa: 'Redeem at the issuer, which can take days',
+    rwa: 'Redeem at the issuer (redemption can take several days)',
     trading: 'Close positions and withdraw margin',
     chain: 'Undelegate or withdraw and bridge back',
     product: 'Withdraw what you deposited',
@@ -518,9 +521,9 @@ export function buildRadar(snap: Snapshot): Radar {
       rank: 0, slug: r.p.slug, name: r.p.name, category: r.p.category, chains: r.p.chains, tvl_usd: r.p.tvl_usd,
       change_7d: r.p.change_7d, age_days: r.v.age, watchlist: watch.has(r.p.slug),
       implied_value_usd: implied, value_low_usd: Math.max(1, Math.round(implied * lowFactor)), value_high_usd: Math.max(1, Math.round(implied * highFactor)),
-      value: { base: Math.round(base), multiple: r3(base / r.p.tvl_usd), momentum: r3(m), trust: r3(c), time: r3(A) },
+      value: { base: Math.round(base), multiple: r3(base / r.p.tvl_usd), momentum: r3(m), trust: Math.round(c * 1e6) / 1e6, time: r3(A) },
       z: Object.fromEntries(FEATURES.map((f) => [f, r.z[f] === null ? null : r2(r.z[f]!)])) as Vec,
-      scale_from: scaleFrom, unusualness: r2(s), outlier, link, code, archetype: archetype(code), regime: plan.regime, lookalikes,
+      scale_from: scaleFrom, unusualness: r2(s), outlier, link, code, archetype: archetype(code, r.p.change_7d), regime: plan.regime, lookalikes,
       high_conviction: misses.length === 0, conviction_misses: misses,
       farm_steps: plan.steps.map((x) => x.text),
       farm: { cost_usd: plan.steps.map((x) => x.cost_usd), minutes: plan.steps.map((x) => x.minutes), tags: plan.steps.map((x) => x.tag) },
@@ -535,14 +538,14 @@ export function buildRadar(snap: Snapshot): Radar {
 
   const traded = reference.map((r, j) => ({
     slug: r.p.slug, name: r.p.name, symbol: r.p.symbol ?? r.p.gecko_id ?? '', category: r.p.category,
-    tvl_usd: r.p.tvl_usd, mcap_usd: r.p.mcap_usd!, code: refCodes[j]!, archetype: archetype(refCodes[j]!),
+    tvl_usd: r.p.tvl_usd, mcap_usd: r.p.mcap_usd!, code: refCodes[j]!, archetype: archetype(refCodes[j]!, r.p.change_7d),
   }));
 
   const stats = {
     as_of: snap.as_of, source: snap.source, floor_usd: snap.floor_usd, protocols: snap.protocols.length,
     watchlist: snap.watchlist.length, rule_rows: ruleCount, added_from_watchlist: added, board_rows: rows.length,
     reference: reference.length, tokened: tokened.length, geometry_categories: geo.categories,
-    fit: { a: r3(fit.a), b: r3(fit.b), n: fit.n, sd: r2(fit.sd), low: r2(lowFactor), high: r2(highFactor) },
+    fit: { a: fit.a, b: fit.b, n: fit.n, sd: r2(fit.sd), low: r2(lowFactor), high: r2(highFactor) },
     loo, s_threshold: r2(sThreshold), name_threshold: r3(nameThreshold),
     outliers: rows.filter((x) => x.outlier).length, links: rows.filter((x) => x.link).length,
     high_conviction: rows.filter((x) => x.high_conviction).length, age_unknown: rows.filter((x) => x.age_days === null).length,

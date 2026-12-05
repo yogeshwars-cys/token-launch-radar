@@ -6,7 +6,7 @@
 // Locally, MAKEFUN_OUTPUT_DIR (or --output) stands in for /output:
 //   mkdir out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildRadar, gateIssue, type Snapshot } from './lib/model.ts';
@@ -47,6 +47,7 @@ writeFileSync(join(outDir, 'data.js'), `window.RADAR=${JSON.stringify({ stats: r
 
 function copyDir(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
+  rmSync(to, { recursive: true, force: true }); // stale files would end up in the dossier
   mkdirSync(to, { recursive: true });
   const names: string[] = [];
   for (const name of readdirSync(from).sort()) {
@@ -72,7 +73,7 @@ const s = radar.stats as Record<string, any>;
 process.stdout.write(
   [
     `radar: ${s.protocols} protocols; ${s.rule_rows} records-no-token candidates by rule (+${s.added_from_watchlist.length} from the watchlist) = ${s.board_rows} rows; ${s.reference} traded as reference`,
-    `radar: curve ln(mcap/tvl) = ${s.fit.a} + ${s.fit.b} log10(tvl), n ${s.fit.n}, residual SD ${s.fit.sd}, range x${s.fit.low}-x${s.fit.high}`,
+    `radar: curve ln(mcap/tvl) = ${s.fit.a.toFixed(3)} + ${s.fit.b.toFixed(3)} log10(tvl), n ${s.fit.n}, residual SD ${s.fit.sd}, range x${s.fit.low}-x${s.fit.high}`,
     `radar: leave-one-out median |log error|: curve ${s.loo.curve}, +category offsets ${s.loo.category}, +look-alikes ${s.loo.lookalike}`,
     `radar: outlier gate S >= ${s.s_threshold}: ${s.outliers} flagged; name gate cos >= ${s.name_threshold}: ${s.links} linked; high conviction ${s.high_conviction}; age unknown ${s.age_unknown}`,
     `radar: top ${radar.rows.slice(0, 5).map((r) => `${r.rank} ${r.name} $${(r.implied_value_usd / 1e6).toFixed(0)}M`).join(', ')}; lowest watchlist rank ${s.lowest_watch_rank}`,
